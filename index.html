@@ -50,6 +50,43 @@
   button.active { background: #0284c7; border-color: #7dd3fc; color: #fff; }
 
   #seg-info { bottom: 14px; left: 14px; width: 320px; font-size: 12px; }
+
+  #left-toolbar {
+    position: absolute;
+    left: 14px;
+    bottom: 196px;
+    width: 44px;
+    padding: 6px;
+    border-radius: 12px;
+    background: rgba(8, 17, 32, 0.86);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    box-shadow: 0 12px 28px rgba(0,0,0,0.45);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    z-index: 12;
+  }
+  .tb-btn {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    color: #e2e8f0;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .tb-btn:hover { background: rgba(14, 165, 233, 0.28); border-color: #38bdf8; }
+  .tb-btn.active { background: #0284c7; border-color: #7dd3fc; color: #fff; }
+  .tb-btn.soon { opacity: 0.45; border-style: dashed; cursor: default; }
+  .tb-btn.soon:hover { background: rgba(15, 23, 42, 0.85); border-color: rgba(148, 163, 184, 0.24); }
+  .tb-sep { height: 1px; background: rgba(148, 163, 184, 0.2); margin: 2px 3px; }
   #seg-info .seg-title { font-weight: 700; color: #f8fafc; font-size: 13px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .badge { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; color: #0f172a; flex-shrink: 0; }
   .seg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; font-size: 11.5px; color: #cbd5e1; }
@@ -209,6 +246,20 @@
 <div id="scale-bar">
   <span id="scale-label">— km</span>
   <div id="scale-line" style="width: 100px;"></div>
+</div>
+
+<div id="left-toolbar" aria-label="Map tools">
+  <button class="tb-btn" id="tb-ruler" title="Ruler: measure distance on seafloor">📏</button>
+  <button class="tb-btn" id="tb-clear" title="Clear ruler">✕</button>
+  <div class="tb-sep"></div>
+  <button class="tb-btn" id="tb-ride" title="Ride the A* cable">▶</button>
+  <button class="tb-btn" id="tb-dive" title="Dive to continental shelf">⚓</button>
+  <button class="tb-btn" id="tb-top" title="Top-down map view">⬚</button>
+  <button class="tb-btn" id="tb-reset" title="Reset camera view">⌂</button>
+  <div class="tb-sep"></div>
+  <button class="tb-btn soon" title="Drop custom GPS pin (coming soon)">📍</button>
+  <button class="tb-btn soon" title="Elevation / depth profile (coming soon)">📈</button>
+  <button class="tb-btn soon" title="Area box stats (coming soon)">▦</button>
 </div>
 
 <div class="panel" id="seg-info">
@@ -792,8 +843,8 @@ function updateScaleBar() {
   document.getElementById('scale-line').style.width = `${px.toFixed(0)}px`;
 }
 
-// Highlight ring for active segment
-const ringGeo = new THREE.RingGeometry(0.7, 1.15, 24);
+// Highlight ring for active cable segment (kept subtle; hidden for coral clicks)
+const ringGeo = new THREE.RingGeometry(0.35, 0.52, 24);
 ringGeo.rotateX(-Math.PI / 2);
 const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
 const activeRing = new THREE.Mesh(ringGeo, ringMat);
@@ -893,10 +944,8 @@ function showCoralInfo(pt) {
   document.getElementById('cr-depth').textContent = pt.obs_depth_m !== null ? `${pt.obs_depth_m.toFixed(1)} m` : 'N/A';
   document.getElementById('cr-elev').textContent = `${pt.elev_m.toFixed(1)} m`;
 
-  const [x, z] = lonLatToXZ(pt.lon, pt.lat);
-  const elevM = (pt.obs_depth_m !== null && Math.abs(-pt.obs_depth_m - pt.elev_m) < 250) ? -pt.obs_depth_m : pt.elev_m;
-  activeRing.position.set(x, elevToY(elevM) + 0.7, z);
-  activeRing.visible = true;
+  // Do not show a large white ring around individual coral sightings
+  activeRing.visible = false;
 }
 
 // Click to inspect segment, real cable, landing point, or coral sighting
@@ -994,16 +1043,29 @@ document.getElementById('vex-slider').addEventListener('input', (e) => {
   rebuildRulerVisual();
   rebuildQuakes();
 });
-document.getElementById('btn-ruler').addEventListener('click', (e) => {
+function toggleRuler() {
   rulerMode = !rulerMode;
-  e.target.classList.toggle('active', rulerMode);
+  document.getElementById('btn-ruler').classList.toggle('active', rulerMode);
+  document.getElementById('tb-ruler').classList.toggle('active', rulerMode);
   const box = document.getElementById('ruler-box');
   if (rulerMode) {
     box.hidden = false;
     if (rulerPoints.length === 0) box.textContent = 'Click Point A on the seafloor…';
   }
-});
+}
+document.getElementById('btn-ruler').addEventListener('click', toggleRuler);
+document.getElementById('tb-ruler').addEventListener('click', toggleRuler);
 document.getElementById('btn-ruler-clear').addEventListener('click', clearRuler);
+document.getElementById('tb-clear').addEventListener('click', clearRuler);
+document.getElementById('tb-dive').addEventListener('click', diveToShelf);
+document.getElementById('tb-top').addEventListener('click', topDownView);
+document.getElementById('tb-reset').addEventListener('click', resetView);
+document.getElementById('tb-ride').addEventListener('click', () => {
+  riding = !riding;
+  document.getElementById('btn-ride').classList.toggle('active', riding);
+  document.getElementById('tb-ride').classList.toggle('active', riding);
+  if (riding) rideT = 0;
+});
 document.getElementById('chk-corals').addEventListener('change', (e) => {
   coralsMasterGroup.visible = e.target.checked;
 });
