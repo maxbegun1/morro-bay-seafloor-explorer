@@ -57,8 +57,50 @@
   .seg-grid .span-full { grid-column: 1 / -1; overflow-wrap: anywhere; line-height: 1.35; }
   .seg-grid span b { color: #f8fafc; font-weight: 600; }
 
-  #help { bottom: 14px; right: 14px; width: 255px; font-size: 11px; color: #94a3b8; line-height: 1.5; }
+  #help { bottom: 182px; right: 14px; width: 255px; font-size: 10.5px; color: #94a3b8; line-height: 1.42; padding: 8px 11px; }
   #help b { color: #e2e8f0; }
+
+  #minimap-panel {
+    position: absolute;
+    bottom: 14px;
+    right: 14px;
+    width: 255px;
+    height: 160px;
+    padding: 0;
+    overflow: hidden;
+    border-radius: 12px;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    background: #0b1628;
+    z-index: 11;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.48);
+  }
+  #minimap { width: 100%; height: 100%; }
+  #minimap-label {
+    position: absolute;
+    top: 6px;
+    left: 8px;
+    z-index: 500;
+    background: rgba(8, 17, 32, 0.85);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-size: 9.5px;
+    color: #e0f2fe;
+    pointer-events: none;
+  }
+  #minimap-zoom-btn {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 500;
+    padding: 2px 6px;
+    font-size: 9.5px;
+    border-radius: 5px;
+    background: rgba(8, 17, 32, 0.85);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    color: #e0f2fe;
+    cursor: pointer;
+  }
 
   #scale-bar {
     position: absolute;
@@ -96,6 +138,8 @@
   .swatch-tube { width: 14px; height: 4px; border-radius: 2px; background: #38bdf8; display: inline-block; }
   .swatch-beacon { width: 8px; height: 8px; background: #38bdf8; transform: rotate(45deg); display: inline-block; }
 </style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script type="importmap">
 {
   "imports": {
@@ -203,7 +247,13 @@
 <div class="panel" id="help">
   <b>Mouse:</b> Left-drag orbit · Right-drag pan · Scroll zoom<br/>
   <b>Submarine Fly:</b> <b>W/A/S/D</b> move · <b>Q/E</b> down/up · <b>Shift</b> fast<br/>
-  <b>Tip:</b> Click modeled segments, real cables, or landing beacons to inspect.
+  <b>Tip:</b> Click segments, real cables, or coral dots.
+</div>
+
+<div id="minimap-panel">
+  <div id="minimap"></div>
+  <div id="minimap-label">Morro Bay, CA</div>
+  <button id="minimap-zoom-btn" title="Toggle California vs. Corridor zoom">CA View</button>
 </div>
 
 <script type="module">
@@ -1029,6 +1079,12 @@ function animate() {
     h.material.size = h.userData.baseSize * (0.9 + 0.25 * wave);
   });
 
+  // Update OpenStreetMap minimap camera-target marker
+  if (window._minimapDot) {
+    const [tLon, tLat] = xzToLonLat(controls.target.x, controls.target.z);
+    window._minimapDot.setLatLng([tLat, tLon]);
+  }
+
   updateScaleBar();
   controls.update();
   renderer.render(scene, camera);
@@ -1040,6 +1096,53 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
+
+// Initialize OpenStreetMap Locator Minimap (bottom-right)
+if (typeof L !== 'undefined') {
+  const centerLat = (lat_min + lat_max) / 2;
+  const centerLon = (lon_min + lon_max) / 2;
+  const miniMap = L.map('minimap', {
+    center: [centerLat, centerLon],
+    zoom: 6,
+    zoomControl: false,
+    attributionControl: false,
+    dragging: false,
+    scrollWheelZoom: false,
+    doubleClickZoom: false,
+  });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 12,
+  }).addTo(miniMap);
+
+  // Highlight our exact SRTM30+ Morro Bay bounding box
+  L.rectangle([[lat_min, lon_min], [lat_max, lon_max]], {
+    color: '#38bdf8',
+    weight: 2,
+    fillColor: '#38bdf8',
+    fillOpacity: 0.22,
+  }).addTo(miniMap);
+
+  // Live yellow dot showing where the 3D camera is currently looking
+  window._minimapDot = L.circleMarker([centerLat, centerLon], {
+    radius: 5,
+    color: '#0f172a',
+    weight: 1.5,
+    fillColor: '#fbbf24',
+    fillOpacity: 1.0,
+  }).addTo(miniMap);
+
+  let zoomedIn = false;
+  document.getElementById('minimap-zoom-btn').addEventListener('click', (e) => {
+    zoomedIn = !zoomedIn;
+    if (zoomedIn) {
+      miniMap.fitBounds([[lat_min, lon_min], [lat_max, lon_max]], { padding: [10, 10] });
+      e.target.textContent = 'US West';
+    } else {
+      miniMap.setView([centerLat, centerLon], 6);
+      e.target.textContent = 'CA View';
+    }
+  });
+}
 </script>
 </body>
 </html>
