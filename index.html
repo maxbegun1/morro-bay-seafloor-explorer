@@ -87,6 +87,61 @@
   .tb-btn.soon { opacity: 0.45; border-style: dashed; cursor: default; }
   .tb-btn.soon:hover { background: rgba(15, 23, 42, 0.85); border-color: rgba(148, 163, 184, 0.24); }
   .tb-sep { height: 1px; background: rgba(148, 163, 184, 0.2); margin: 2px 3px; }
+
+  #tb-projects-wrap { position: relative; }
+  #projects-flyout {
+    display: none;
+    position: absolute;
+    left: 38px;
+    top: -6px;
+    width: 270px;
+    background: rgba(8, 17, 32, 0.94);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 12px;
+    padding: 10px;
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+    z-index: 30;
+    color: #e2e8f0;
+    font-size: 11.5px;
+  }
+  #tb-projects-wrap:hover #projects-flyout,
+  #tb-projects-wrap.open #projects-flyout { display: block; }
+  #projects-flyout h3 { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.5px; color: #38bdf8; margin-bottom: 6px; }
+  .pf-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  .pf-actions button { padding: 5px 6px; font-size: 11px; }
+  .pf-save-form { display: none; margin-bottom: 8px; padding: 7px; border-radius: 8px; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.22); }
+  .pf-save-form.show { display: block; }
+  .pf-input, .pf-select {
+    width: 100%;
+    padding: 5px 7px;
+    margin-bottom: 5px;
+    border-radius: 6px;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background: #0f172a;
+    color: #f8fafc;
+    font-size: 11px;
+  }
+  .pf-filter-row { display: grid; grid-template-columns: 1fr 90px; gap: 5px; margin-bottom: 6px; }
+  .pf-list { max-height: 185px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+  .pf-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 7px;
+    border-radius: 7px;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .pf-item:hover { border-color: #38bdf8; background: rgba(14, 165, 233, 0.18); }
+  .pf-item-meta { overflow: hidden; }
+  .pf-item-name { font-weight: 600; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pf-item-sub { font-size: 9.5px; color: #94a3b8; }
+  .pf-del { background: transparent; border: none; color: #94a3b8; padding: 2px 4px; font-size: 12px; cursor: pointer; }
+  .pf-del:hover { color: #ef4444; background: transparent; }
   #seg-info .seg-title { font-weight: 700; color: #f8fafc; font-size: 13px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .badge { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; color: #0f172a; flex-shrink: 0; }
   .seg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; font-size: 11.5px; color: #cbd5e1; }
@@ -249,6 +304,36 @@
 </div>
 
 <div id="left-toolbar" aria-label="Map tools">
+  <div id="tb-projects-wrap">
+    <button class="tb-btn" id="tb-projects" title="Projects: drafts, routes &amp; transmission lines">📁</button>
+    <div id="projects-flyout">
+      <h3>Projects &amp; Drafts</h3>
+      <div class="pf-actions">
+        <button id="pf-new-btn">+ New Draft</button>
+        <button id="pf-save-btn">Save Current</button>
+      </div>
+      <div class="pf-save-form" id="pf-save-form">
+        <input class="pf-input" id="pf-name" type="text" placeholder="Name (e.g. Morro North Route)" />
+        <select class="pf-select" id="pf-type">
+          <option value="Route">Route</option>
+          <option value="Transmission">Transmission Line</option>
+          <option value="Draft">Draft</option>
+        </select>
+        <button id="pf-confirm-save" style="width:100%;">Save to Browser</button>
+      </div>
+      <div class="pf-filter-row">
+        <input class="pf-input" id="pf-search" type="text" placeholder="Search projects…" style="margin-bottom:0;" />
+        <select class="pf-select" id="pf-filter" style="margin-bottom:0;">
+          <option value="All">All Types</option>
+          <option value="Route">Route</option>
+          <option value="Transmission">Transmission</option>
+          <option value="Draft">Draft</option>
+        </select>
+      </div>
+      <div class="pf-list" id="pf-list"></div>
+    </div>
+  </div>
+  <div class="tb-sep"></div>
   <button class="tb-btn" id="tb-ruler" title="Ruler: measure distance on seafloor">📏</button>
   <button class="tb-btn" id="tb-clear" title="Clear ruler">✕</button>
   <div class="tb-sep"></div>
@@ -1066,6 +1151,176 @@ document.getElementById('tb-ride').addEventListener('click', () => {
   document.getElementById('tb-ride').classList.toggle('active', riding);
   if (riding) rideT = 0;
 });
+
+// Projects & Drafts Manager (persisted in localStorage)
+const STORAGE_KEY = 'morro_seafloor_projects_v1';
+const SEED_PROJECTS = [
+  {
+    id: 'seed-opt',
+    name: 'Morro Bay A* Fiber (Optimal)',
+    type: 'Route',
+    savedAt: 'Built-in',
+    builtin: true,
+    cam: [55, 58, 72],
+    target: [0, -6, 0],
+    vex: 6,
+    showStraight: true,
+    showGeoTiff: true,
+    showRealCables: true,
+    showCorals: true,
+    ruler: [],
+  },
+  {
+    id: 'seed-str',
+    name: 'Morro Bay Straight-Line Baseline',
+    type: 'Transmission',
+    savedAt: 'Built-in',
+    builtin: true,
+    cam: [40, 48, 56],
+    target: [-8, -5, 4],
+    vex: 6,
+    showStraight: true,
+    showGeoTiff: true,
+    showRealCables: false,
+    showCorals: true,
+    ruler: [],
+  },
+];
+
+function loadProjects() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const saved = raw ? JSON.parse(raw) : [];
+    return [...SEED_PROJECTS, ...(Array.isArray(saved) ? saved : [])];
+  } catch {
+    return [...SEED_PROJECTS];
+  }
+}
+
+function persistUserProjects(all) {
+  const userOnly = all.filter(p => !p.builtin);
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(userOnly)); } catch {}
+}
+
+function renderProjects() {
+  const listEl = document.getElementById('pf-list');
+  const q = (document.getElementById('pf-search').value || '').trim().toLowerCase();
+  const filt = document.getElementById('pf-filter').value;
+  const all = loadProjects();
+  const shown = all.filter((p) => {
+    const typeOk = filt === 'All' || p.type === filt;
+    const textOk = !q || p.name.toLowerCase().includes(q) || p.type.toLowerCase().includes(q);
+    return typeOk && textOk;
+  });
+
+  listEl.innerHTML = '';
+  if (shown.length === 0) {
+    listEl.innerHTML = '<div style="color:#94a3b8;font-size:10.5px;padding:6px;text-align:center;">No matching projects</div>';
+    return;
+  }
+
+  shown.forEach((p) => {
+    const row = document.createElement('div');
+    row.className = 'pf-item';
+    row.innerHTML = `
+      <div class="pf-item-meta">
+        <div class="pf-item-name">${p.name}</div>
+        <div class="pf-item-sub">${p.type} · ${p.savedAt || ''}</div>
+      </div>
+      ${p.builtin ? '' : `<button class="pf-del" title="Delete project">×</button>`}
+    `;
+    row.addEventListener('click', (ev) => {
+      if (ev.target.classList.contains('pf-del')) return;
+      // Load saved project state
+      riding = false;
+      document.getElementById('btn-ride').classList.remove('active');
+      document.getElementById('tb-ride').classList.remove('active');
+      if (Array.isArray(p.cam)) camera.position.set(p.cam[0], p.cam[1], p.cam[2]);
+      if (Array.isArray(p.target)) controls.target.set(p.target[0], p.target[1], p.target[2]);
+      if (typeof p.vex === 'number') {
+        verticalExag = p.vex;
+        document.getElementById('vex-slider').value = String(p.vex);
+        document.getElementById('vex-val').textContent = `${p.vex.toFixed(1)}×`;
+        updateTerrainHeights();
+        rebuildCable();
+        rebuildRealCables();
+        rebuildCorals();
+        rebuildQuakes();
+      }
+      if (typeof p.showStraight === 'boolean') {
+        straightGroup.visible = p.showStraight;
+        document.getElementById('chk-straight').checked = p.showStraight;
+      }
+      if (typeof p.showGeoTiff === 'boolean') {
+        showGeoTiff = p.showGeoTiff;
+        document.getElementById('chk-geotiff').checked = p.showGeoTiff;
+        updateTerrainHeights();
+      }
+      if (typeof p.showRealCables === 'boolean') {
+        realCablesGroup.visible = p.showRealCables;
+        document.getElementById('chk-real-cables').checked = p.showRealCables;
+      }
+      if (typeof p.showCorals === 'boolean') {
+        coralsMasterGroup.visible = p.showCorals;
+        document.getElementById('chk-corals').checked = p.showCorals;
+      }
+      rulerPoints = Array.isArray(p.ruler) ? p.ruler.map(r => ({ ...r })) : [];
+      rebuildRulerVisual();
+      controls.update();
+    });
+    const delBtn = row.querySelector('.pf-del');
+    if (delBtn) {
+      delBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        persistUserProjects(all.filter(x => x.id !== p.id));
+        renderProjects();
+      });
+    }
+    listEl.appendChild(row);
+  });
+}
+
+document.getElementById('tb-projects').addEventListener('click', () => {
+  document.getElementById('tb-projects-wrap').classList.toggle('open');
+  renderProjects();
+});
+document.getElementById('pf-new-btn').addEventListener('click', () => {
+  document.getElementById('pf-save-form').classList.add('show');
+  document.getElementById('pf-type').value = 'Draft';
+  document.getElementById('pf-name').value = '';
+  document.getElementById('pf-name').focus();
+});
+document.getElementById('pf-save-btn').addEventListener('click', () => {
+  document.getElementById('pf-save-form').classList.toggle('show');
+  document.getElementById('pf-name').focus();
+});
+document.getElementById('pf-confirm-save').addEventListener('click', () => {
+  const name = (document.getElementById('pf-name').value || '').trim() || `Untitled ${document.getElementById('pf-type').value}`;
+  const type = document.getElementById('pf-type').value;
+  const all = loadProjects();
+  all.push({
+    id: `proj-${Date.now()}`,
+    name,
+    type,
+    savedAt: new Date().toLocaleDateString(),
+    builtin: false,
+    cam: [Number(camera.position.x.toFixed(2)), Number(camera.position.y.toFixed(2)), Number(camera.position.z.toFixed(2))],
+    target: [Number(controls.target.x.toFixed(2)), Number(controls.target.y.toFixed(2)), Number(controls.target.z.toFixed(2))],
+    vex: verticalExag,
+    showStraight: straightGroup.visible,
+    showGeoTiff,
+    showRealCables: realCablesGroup.visible,
+    showCorals: coralsMasterGroup.visible,
+    ruler: rulerPoints.map(r => ({ ...r })),
+  });
+  persistUserProjects(all);
+  document.getElementById('pf-name').value = '';
+  document.getElementById('pf-save-form').classList.remove('show');
+  renderProjects();
+});
+document.getElementById('pf-search').addEventListener('input', renderProjects);
+document.getElementById('pf-filter').addEventListener('change', renderProjects);
+renderProjects();
 document.getElementById('chk-corals').addEventListener('change', (e) => {
   coralsMasterGroup.visible = e.target.checked;
 });
