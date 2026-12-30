@@ -383,7 +383,10 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   }
 });
 
-// Camera presets
+// Camera presets & autopilot state (declared before resetView to avoid TDZ)
+let riding = false;
+let rideT = 0;
+
 function resetView() {
   riding = false;
   document.getElementById('btn-ride').classList.remove('active');
@@ -427,8 +430,6 @@ document.getElementById('btn-reset').addEventListener('click', resetView);
 document.getElementById('btn-dive').addEventListener('click', diveToShelf);
 document.getElementById('btn-top').addEventListener('click', topDownView);
 
-let riding = false;
-let rideT = 0;
 document.getElementById('btn-ride').addEventListener('click', (e) => {
   riding = !riding;
   e.target.classList.toggle('active', riding);
